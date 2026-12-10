@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Quadratzahlen-Training</title>
+<meta name="claude:search" content="Eine Lern-App für das Smartphone, mit der man die Quadratzahlen von 1 bis 25 übt. Jede Zahl erscheint als Rückennummer auf einem roten Fußballtrikot, darüber der Name des Spielers, der die Nummer beim FC Bayern trägt. Man tippt das Quadrat ein und prüft es; falsche Antworten kommen später erneut, bis alle 25 richtig sind. Ähnlich einem Karteikarten- oder Einmaleins-Trainer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sportlich, ermutigend, klar – Trainingsplatz statt Schulheft
+   IDEA: die Rückseite eines Heimtrikots im Kabinen-Spotlight
+   PICTURE: großes rotes Trikot mit Name + Rückennummer, füllt den oberen Bildschirm
+   COLOUR and TYPE: Vereinsrot #dc052d, Marineblau #0b2a5b als Support, Weiß; Oswald für Trikotbeschriftung, Inter für Text
+   LAYOUT: eine Spalte – Fortschritt, Trikot, Eingabe + Button, Rückmeldung */
+:root{color-scheme:light;--bg:#f4f5f8;--card:#fff;--ink:#0b1a33;--mute:#5a6680;--line:#dfe3ec;--glow:rgba(220,5,45,.12);--okbg:#e6f6ee;--ok:#0f8a4b;--badbg:#fdebee;--bad:#a80322;--red:#dc052d;--red2:#a80322;--navy:#0b2a5b}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0a1020;--card:#131b30;--ink:#eef2fa;--mute:#9aa6c0;--line:#26314d;--glow:rgba(220,5,45,.22);--okbg:#0f2a1d;--ok:#3fd08a;--badbg:#3a1018;--bad:#ff8fa3}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0a1020;--card:#131b30;--ink:#eef2fa;--mute:#9aa6c0;--line:#26314d;--glow:rgba(220,5,45,.22);--okbg:#0f2a1d;--ok:#3fd08a;--badbg:#3a1018;--bad:#ff8fa3}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;-webkit-text-size-adjust:100%;text-size-adjust:100%;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.app{max-width:460px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) 16px max(18px,env(safe-area-inset-bottom))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<style>
+.top{display:flex;align-items:center;justify-content:space-between}
+.top h1{font:700 22px/1.1 Oswald,sans-serif;margin:0;letter-spacing:.01em}
+.top h1 span{color:var(--red)}
+.stat{font-size:14px;color:var(--mute);white-space:nowrap}
+.stat b{color:var(--ink)}
+.bar{height:8px;border-radius:99px;background:var(--line);margin:10px 0 4px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--red),#ff4d6d);border-radius:inherit;transition:width .4s ease}
+</style>
+<header>
+  <div class="top">
+    <h1>Quadrat<span>zahlen</span></h1>
+    <div class="stat"><b id="done">0</b> / 25 richtig</div>
+  </div>
+  <div class="bar"><i id="prog"></i></div>
+</header>
+
+<style>
+.stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 0 4px;position:relative}
+.stage::before{content:"";position:absolute;top:4%;right:6%;bottom:10%;left:6%;background:radial-gradient(closest-side,var(--glow),rgba(220,5,45,0));z-index:0}
+.shirt{position:relative;z-index:1;width:84vw;max-width:330px;height:85.7vw;max-height:337px;filter:drop-shadow(0 14px 18px rgba(10,20,50,.28))}
+.shirt svg{width:100%;height:100%;display:block}
+@media (max-height:700px){.shirt{width:46vh;height:47vh}}
+@media (max-height:560px){.shirt{width:40vh;height:41vh}}
+.pop{animation:pop .35s ease}
+@keyframes pop{0%{transform:scale(.92);opacity:.4}100%{transform:scale(1);opacity:1}}
+.shake{animation:shake .4s ease}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.q{position:relative;z-index:1;margin:6px 0 0;font-size:17px;color:var(--mute);text-align:center}
+.q b{color:var(--ink);font:700 22px Oswald,sans-serif}
+</style>
+<main class="stage" id="stage">
+  <div class="shirt" id="shirt">
+    <svg viewBox="0 0 300 306" aria-hidden="true">
+      <defs>
+        <linearGradient id="g" x1="0" x2="1" y1="0" y2="1">
+          <stop offset="0" stop-color="#ef1a40"/><stop offset=".55" stop-color="#dc052d"/><stop offset="1" stop-color="#9e0320"/>
+        </linearGradient>
+        <linearGradient id="sh" x1="0" x2="1">
+          <stop offset="0" stop-color="#000" stop-opacity=".18"/><stop offset=".25" stop-color="#000" stop-opacity="0"/>
+          <stop offset=".75" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".2"/>
+        </linearGradient>
+        <clipPath id="body"><path d="M92 18 Q150 34 208 18 L262 40 Q284 50 292 74 L300 120 L250 136 L244 110 L244 290 Q150 306 56 290 L56 110 L50 136 L0 120 L8 74 Q16 50 38 40 Z"/></clipPath>
+      </defs>
+      <path d="M92 18 Q150 34 208 18 L262 40 Q284 50 292 74 L300 120 L250 136 L244 110 L244 290 Q150 306 56 290 L56 110 L50 136 L0 120 L8 74 Q16 50 38 40 Z" fill="url(#g)"/>
+      <g clip-path="url(#body)">
+        <!-- feine Längsstreifen -->
+        <g fill="#fff" opacity=".07">
+          <rect x="70" y="0" width="10" height="306"/><rect x="100" y="0" width="10" height="306"/><rect x="130" y="0" width="10" height="306"/>
+          <rect x="160" y="0" width="10" height="306"/><rect x="190" y="0" width="10" height="306"/><rect x="220" y="0" width="10" height="306"/>
+        </g>
+        <rect width="300" height="306" fill="url(#sh)"/>
+        <!-- Ärmelbündchen -->
+        <path d="M0 120 L50 136 L52 126 L3 110 Z" fill="#fff"/>
+        <path d="M300 120 L250 136 L248 126 L297 110 Z" fill="#fff"/>
+        <path d="M0 120 L50 136 L51 131 L1 115 Z" fill="#0b2a5b"/>
+        <path d="M300 120 L250 136 L249 131 L299 115 Z" fill="#0b2a5b"/>
+        <!-- Saum -->
+        <path d="M56 282 Q150 298 244 282 L244 292 Q150 308 56 292 Z" fill="#000" opacity=".14"/>
+      </g>
+      <!-- Kragen hinten -->
+      <path d="M92 18 Q150 34 208 18 L204 12 Q150 26 96 12 Z" fill="#fff"/>
+      <path d="M96 12 Q150 26 204 12 L200 8 Q150 20 100 8 Z" fill="#0b2a5b"/>
+      <!-- Name + Nummer -->
+      <text id="pname" x="150" y="84" text-anchor="middle" fill="#fff" font-family="Oswald,Arial Narrow,sans-serif" font-weight="700" font-size="25" letter-spacing="2"></text>
+      <text id="pnum" x="150" y="224" text-anchor="middle" fill="#fff" stroke="#0b2a5b" stroke-width="3" paint-order="stroke" font-family="Oswald,Arial Narrow,sans-serif" font-weight="700" font-size="128"></text>
+    </svg>
+  </div>
+  <p class="q" id="q">Was ist <b id="qn">–</b>²?</p>
+</main>
+
+<style>
+.ctl{display:flex;margin-top:10px}.ctl button{margin-left:10px}
+.ctl input{-webkit-appearance:none;appearance:none;width:100%;flex:1 1 auto;height:56px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:700 24px Inter,sans-serif;padding:0 16px;text-align:center;outline:none;-moz-appearance:textfield}
+.ctl input::-webkit-outer-spin-button,.ctl input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.ctl input:focus-visible{border-color:var(--red);box-shadow:0 0 0 4px rgba(220,5,45,.18)}
+.ctl button,.again{-webkit-appearance:none;appearance:none;height:56px;border:0;border-radius:14px;padding:0 22px;font:700 17px Inter,sans-serif;color:#fff;background:var(--red);cursor:pointer;flex:none;min-width:116px;box-shadow:0 4px 0 var(--red2)}
+.ctl button:active,.again:active{transform:translateY(2px);box-shadow:0 2px 0 var(--red2)}
+.ctl button:focus-visible,.again:focus-visible{outline:3px solid var(--navy);outline-offset:2px}
+.ctl button.next{background:var(--navy);box-shadow:0 4px 0 #061836}
+.fb{min-height:58px;margin-top:12px;border-radius:14px;padding:12px 14px;font-size:16px;text-align:center;visibility:hidden}
+.fb.ok{visibility:visible;background:var(--okbg);color:var(--ok)}
+.fb.bad{visibility:visible;background:var(--badbg);color:var(--bad)}
+.fb b{font-weight:700}
+.small{font-size:13px;color:var(--mute);text-align:center;margin:8px 0 0}
+</style>
+<section id="quiz">
+  <form class="ctl" id="form" autocomplete="off">
+    <input id="ans" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="Ergebnis" aria-label="Ergebnis eingeben" enterkeyhint="done">
+    <button id="btn" type="submit">Prüfen</button>
+  </form>
+  <div class="fb" id="fb" role="status" aria-live="polite"></div>
+  <p class="small" id="left"></p>
+</section>
+
+<style>
+.end{display:none;text-align:center;padding:10px 0 6px}
+.end h2{font:700 34px/1.05 Oswald,sans-serif;margin:4px 0 8px;color:var(--red)}
+.end p{margin:0 0 16px;color:var(--mute)}
+.end .nums{display:grid;grid-template-columns:1fr 1fr 1fr;grid-gap:8px;gap:8px;margin:0 0 18px}
+.end .nums div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 4px}
+.end .nums b{display:block;font:700 26px Oswald,sans-serif;color:var(--ink)}
+.end .nums span{font-size:13px;color:var(--mute)}
+.again{width:100%}
+</style>
+<style>
+.coach{display:block;width:60vw;max-width:230px;height:auto;margin:0 auto -4px;filter:drop-shadow(0 10px 14px rgba(10,20,50,.25))}
+.thumb{transform-box:view-box;-webkit-transform-origin:200px 150px;transform-origin:200px 150px;animation:wave 1.2s ease-in-out .3s 2}
+@media (max-height:600px){.coach{width:46vw}.end h2{font-size:30px}}
+@keyframes wave{50%{transform:rotate(-8deg)}}
+</style>
+<section class="end" id="end">
+  <svg class="coach" viewBox="0 0 240 230" role="img" aria-label="Trainer mit Daumen nach oben">
+    <defs>
+      <radialGradient id="skin" cx=".4" cy=".35" r=".7">
+        <stop offset="0" stop-color="#8a5634"/><stop offset="1" stop-color="#5e371f"/>
+      </radialGradient>
+      <linearGradient id="jacket" x1="0" x2="0" y1="0" y2="1">
+        <stop offset="0" stop-color="#1b3466"/><stop offset="1" stop-color="#0b1c3d"/>
+      </linearGradient>
+    </defs>
+    <!-- Oberkörper -->
+    <path d="M28 230 L38 176 Q46 150 84 142 L156 142 Q194 150 202 176 L212 230 Z" fill="url(#jacket)"/>
+    <!-- Hemd / Kragen -->
+    <path d="M100 142 L140 142 L120 182 Z" fill="#f4f6fa"/>
+    <path d="M100 142 L120 182 L92 160 Z M140 142 L120 182 L148 160 Z" fill="#243f78"/>
+    <path d="M114 150 L126 150 L123 186 L120 192 L117 186 Z" fill="#dc052d"/>
+    <!-- Reißverschluss-/Revers-Linie -->
+    <path d="M120 192 L120 230" stroke="#08142c" stroke-width="2"/>
+    <rect x="150" y="188" width="18" height="3" rx="1.5" fill="#dc052d" opacity=".85"/>
+    <!-- Hals -->
+    <path d="M106 112 L134 112 L136 146 Q120 152 104 146 Z" fill="#5e371f"/>
+    <!-- Ohren -->
+    <ellipse cx="80" cy="86" rx="7" ry="11" fill="#6e4227"/>
+    <ellipse cx="160" cy="86" rx="7" ry="11" fill="#6e4227"/>
+    <!-- Kopf (kahl rasiert) -->
+    <ellipse cx="120" cy="78" rx="40" ry="50" fill="url(#skin)"/>
+    <ellipse cx="106" cy="46" rx="16" ry="9" fill="#fff" opacity=".13" transform="rotate(-18 106 46)"/>
+    <!-- Augenbrauen -->
+    <path d="M96 70 Q105 64 114 69" stroke="#1d1008" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <path d="M126 69 Q135 64 144 70" stroke="#1d1008" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <!-- Augen -->
+    <ellipse cx="105" cy="80" rx="6" ry="4.5" fill="#fff"/><circle cx="106" cy="80" r="3" fill="#1b0f08"/>
+    <ellipse cx="135" cy="80" rx="6" ry="4.5" fill="#fff"/><circle cx="134" cy="80" r="3" fill="#1b0f08"/>
+    <!-- Nase -->
+    <path d="M118 84 Q114 98 112 100 Q120 104 128 100 Q126 98 122 84" fill="#55311b"/>
+    <!-- kurzer Vollbart -->
+    <path d="M81 84 Q82 124 120 130 Q158 124 159 84 Q156 104 146 110 Q132 104 120 106 Q108 104 94 110 Q84 104 81 84 Z" fill="#1f1209"/>
+    <path d="M102 108 Q120 101 138 108 Q130 106 120 107 Q110 106 102 108 Z" fill="#1f1209"/>
+    <!-- Lächeln -->
+    <path d="M104 112 Q120 126 136 112 Q120 116 104 112 Z" fill="#fff"/>
+    <path d="M104 112 Q120 126 136 112" stroke="#3a1c10" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <!-- erhobener Arm mit Daumen hoch -->
+    <g class="thumb">
+      <path d="M176 186 Q206 160 206 110" stroke="url(#jacket)" stroke-width="30" fill="none" stroke-linecap="round"/>
+      <rect x="192" y="96" width="30" height="6" rx="3" fill="#f4f6fa"/>
+      <rect x="190" y="70" width="34" height="30" rx="10" fill="#7a4a2c"/>
+      <path d="M192 78 H214 M192 86 H214 M192 94 H214" stroke="#55311b" stroke-width="2" stroke-linecap="round"/>
+      <rect x="208" y="42" width="13" height="36" rx="6.5" fill="#8a5634"/>
+      <path d="M211 48 Q214 46 218 48" stroke="#b98a68" stroke-width="2" fill="none" stroke-linecap="round"/>
+    </g>
+  </svg>
+  <h2>Alle 25 geschafft!</h2>
+  <p>Du kennst jetzt jede Quadratzahl von 1 bis 25.</p>
+  <div class="nums">
+    <div><b id="sTot">0</b><span>Versuche</span></div>
+    <div><b id="sErr">0</b><span>Fehler</span></div>
+    <div><b id="sQ">0%</b><span>Trefferquote</span></div>
+  </div>
+  <button class="again" id="again" type="button">Nochmal trainieren</button>
+</section>
+
+<p class="small" style="margin-top:14px">Rückennummern: FC-Bayern-Kader 2026/27 (Stand Dez. 2026)</p>
+</div>
+
+<script>
+{
+  // Aktuelle Vergabe der Rückennummern 1–25 beim FC Bayern, Saison 2026/27
+  const PLAYERS = {
+    1:'Neuer', 2:'Upamecano', 3:'Kim', 4:'Tah', 6:'Kimmich', 7:'Gnabry', 8:'Bischof',
+    9:'Kane', 10:'Musiala', 11:'Brown', 14:'Díaz', 17:'Olise', 19:'Davies', 21:'Ito', 23:'Boey'
+  };
+  const $ = id => document.getElementById(id);
+  const shirt=$('shirt'), pname=$('pname'), pnum=$('pnum'), qn=$('qn'), ans=$('ans'), btn=$('btn'),
+        fb=$('fb'), form=$('form'), left=$('left'), prog=$('prog'), done=$('done');
+
+  let queue=[], cur=null, solved=0, tries=0, errors=0, waiting=false;
+
+  const shuffle = a => { for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]} return a; };
+
+  function start(){
+    queue = shuffle(Array.from({length:25},(_,i)=>i+1));
+    solved=0; tries=0; errors=0;
+    $('end').style.display='none'; $('quiz').style.display=''; $('stage').style.display='';
+    next();
+  }
+
+  function show(n){
+    const name = PLAYERS[n] || '';
+    pname.textContent = name.toUpperCase();
+    pnum.textContent = n;
+    // Nummer etwas höher, wenn kein Name drübersteht
+    pnum.setAttribute('y', name ? 224 : 200);
+    qn.textContent = n;
+    shirt.classList.remove('pop','shake'); void shirt.offsetWidth; shirt.classList.add('pop');
+  }
+
+  function next(keepFb){
+    if(!keepFb){ fb.className='fb'; fb.textContent=''; }
+    btn.textContent='Prüfen'; btn.classList.remove('next'); waiting=false;
+    ans.value='';
+    updateStats();
+    if(!queue.length){ finish(); return; }
+    cur = queue.shift();
+    show(cur);
+    try{ ans.focus({preventScroll:true}); }catch(e){ ans.focus(); }
+  }
+
+  function updateStats(){
+    done.textContent = solved;
+    prog.style.width = (solved/25*100)+'%';
+    const rest = 25 - solved;
+    left.textContent = rest ? `Noch ${rest} ${rest===1?'Aufgabe':'Aufgaben'} offen` : '';
+  }
+
+  function check(){
+    const raw = ans.value.trim();
+    if(!/^\d+$/.test(raw)){ ans.focus(); shirt.classList.remove('shake'); void shirt.offsetWidth; shirt.classList.add('shake'); return; }
+    tries++;
+    const right = cur*cur;
+    if(Number(raw) === right){
+      solved++;
+      fb.className='fb ok';
+      fb.innerHTML = `Richtig! <b>${cur}² = ${right}</b>`;
+      next(true);
+    } else {
+      errors++;
+      fb.className='fb bad';
+      fb.innerHTML = `Leider falsch. Richtig ist <b>${cur} · ${cur} = ${right}</b>`;
+      shirt.classList.remove('pop','shake'); void shirt.offsetWidth; shirt.classList.add('shake');
+      // Aufgabe später erneut stellen – möglichst nicht direkt als nächste
+      const min = Math.min(queue.length, 2);
+      const pos = min + Math.floor(Math.random()*(queue.length - min + 1));
+      queue.splice(pos, 0, cur);
+      waiting=true;
+      btn.textContent='Weiter'; btn.classList.add('next');
+    }
+  }
+
+  function finish(){
+    $('quiz').style.display='none'; $('stage').style.display='none';
+    $('sTot').textContent = tries; $('sErr').textContent = errors;
+    $('sQ').textContent = Math.round(25/tries*100)+'%';
+    $('end').style.display='block';
+    ans.blur();
+  }
+
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    if(waiting){ next(); return; }
+    check();
+  });
+  ans.addEventListener('input', () => { ans.value = ans.value.replace(/\D/g,''); });
+  // Tippen auf den Button soll den Fokus (und damit die iOS-Tastatur) nicht vom Eingabefeld nehmen
+  btn.addEventListener('mousedown', e => e.preventDefault());
+  btn.addEventListener('touchend', e => { e.preventDefault(); form.dispatchEvent(new Event('submit',{cancelable:true})); });
+  $('again').addEventListener('click', start);
+
+  start();
+}
+</script>
+</body>
+</html>
