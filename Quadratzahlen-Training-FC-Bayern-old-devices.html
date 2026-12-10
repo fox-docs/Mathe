@@ -112,6 +112,8 @@ body{margin:0;-webkit-text-size-adjust:100%;text-size-adjust:100%;background:var
 .fb b{font-weight:700}
 .small{font-size:13px;color:var(--mute);text-align:center;margin:8px 0 0}
 </style>
+<noscript><p class="fb bad" style="visibility:visible">JavaScript ist ausgeschaltet oder diese Ansicht kann keine Skripte ausführen. Bitte öffne die Seite direkt in Safari.</p></noscript>
+<p class="fb bad" id="err" style="display:none;visibility:visible"></p>
 <section id="quiz">
   <form class="ctl" id="form" autocomplete="off">
     <input id="ans" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="Ergebnis" aria-label="Ergebnis eingeben" enterkeyhint="done">
@@ -202,100 +204,120 @@ body{margin:0;-webkit-text-size-adjust:100%;text-size-adjust:100%;background:var
 </div>
 
 <script>
-{
-  // Aktuelle Vergabe der Rückennummern 1–25 beim FC Bayern, Saison 2026/27
-  const PLAYERS = {
-    1:'Neuer', 2:'Upamecano', 3:'Kim', 4:'Tah', 6:'Kimmich', 7:'Gnabry', 8:'Bischof',
-    9:'Kane', 10:'Musiala', 11:'Brown', 14:'Díaz', 17:'Olise', 19:'Davies', 21:'Ito', 23:'Boey'
-  };
-  const $ = id => document.getElementById(id);
-  const shirt=$('shirt'), pname=$('pname'), pnum=$('pnum'), qn=$('qn'), ans=$('ans'), btn=$('btn'),
-        fb=$('fb'), form=$('form'), left=$('left'), prog=$('prog'), done=$('done');
-
-  let queue=[], cur=null, solved=0, tries=0, errors=0, waiting=false;
-
-  const shuffle = a => { for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]} return a; };
-
-  function start(){
-    queue = shuffle(Array.from({length:25},(_,i)=>i+1));
-    solved=0; tries=0; errors=0;
-    $('end').style.display='none'; $('quiz').style.display=''; $('stage').style.display='';
-    next();
+(function(){
+  'use strict';
+  function showError(msg){
+    var el = document.getElementById('err');
+    if(el){ el.style.display='block'; el.textContent = 'Fehler beim Start der App: ' + msg; }
   }
+  window.onerror = function(msg, src, line){ showError(msg + ' (Zeile ' + line + ')'); };
 
-  function show(n){
-    const name = PLAYERS[n] || '';
-    pname.textContent = name.toUpperCase();
-    pnum.textContent = n;
-    // Nummer etwas höher, wenn kein Name drübersteht
-    pnum.setAttribute('y', name ? 224 : 200);
-    qn.textContent = n;
-    shirt.classList.remove('pop','shake'); void shirt.offsetWidth; shirt.classList.add('pop');
+  try {
+    // Aktuelle Vergabe der Rückennummern 1–25 beim FC Bayern, Saison 2026/27
+    var PLAYERS = {
+      1:'Neuer', 2:'Upamecano', 3:'Kim', 4:'Tah', 6:'Kimmich', 7:'Gnabry', 8:'Bischof',
+      9:'Kane', 10:'Musiala', 11:'Brown', 14:'Díaz', 17:'Olise', 19:'Davies', 21:'Ito', 23:'Boey'
+    };
+    var byId = function(id){ return document.getElementById(id); };
+    var shirt=byId('shirt'), pname=byId('pname'), pnum=byId('pnum'), qn=byId('qn'), ans=byId('ans'),
+        btn=byId('btn'), fb=byId('fb'), form=byId('form'), left=byId('left'), prog=byId('prog'),
+        done=byId('done'), stage=byId('stage'), quiz=byId('quiz'), end=byId('end');
+
+    var queue=[], cur=null, solved=0, tries=0, errors=0, waiting=false;
+
+    var setText = function(el, t){ while(el.firstChild){ el.removeChild(el.firstChild); } el.appendChild(document.createTextNode(String(t))); };
+    var addCls = function(el, c){ el.setAttribute('class', (el.getAttribute('class')||'').replace(new RegExp('(^| )'+c+'( |$)','g'),' ') + ' ' + c); };
+    var rmCls = function(el, c){ el.setAttribute('class', (el.getAttribute('class')||'').replace(new RegExp('(^| )'+c+'( |$)','g'),' ')); };
+    var restartAnim = function(c){ rmCls(shirt,'pop'); rmCls(shirt,'shake'); void shirt.offsetWidth; addCls(shirt,c); };
+    var focusInput = function(){ try{ ans.focus({preventScroll:true}); }catch(e){ try{ ans.focus(); }catch(e2){} } };
+
+    var shuffle = function(a){
+      for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; }
+      return a;
+    };
+
+    var updateStats = function(){
+      setText(done, solved);
+      prog.style.width = (solved/25*100)+'%';
+      var rest = 25 - solved;
+      setText(left, rest ? ('Noch ' + rest + ' ' + (rest===1?'Aufgabe':'Aufgaben') + ' offen') : '');
+    };
+
+    var show = function(n){
+      var name = PLAYERS[n] || '';
+      setText(pname, name.toUpperCase());
+      setText(pnum, n);
+      // Nummer etwas höher, wenn kein Name drübersteht
+      pnum.setAttribute('y', name ? '224' : '200');
+      setText(qn, n);
+      restartAnim('pop');
+    };
+
+    var finish = function(){
+      quiz.style.display='none'; stage.style.display='none';
+      setText(byId('sTot'), tries); setText(byId('sErr'), errors);
+      setText(byId('sQ'), Math.round(25/tries*100)+'%');
+      end.style.display='block';
+      try{ ans.blur(); }catch(e){}
+    };
+
+    var next = function(keepFb){
+      if(!keepFb){ fb.className='fb'; fb.innerHTML=''; }
+      setText(btn,'Prüfen'); rmCls(btn,'next'); waiting=false;
+      ans.value='';
+      updateStats();
+      if(!queue.length){ finish(); return; }
+      cur = queue.shift();
+      show(cur);
+      focusInput();
+    };
+
+    var start = function(){
+      var a=[]; for(var i=1;i<=25;i++){ a.push(i); }
+      queue = shuffle(a);
+      solved=0; tries=0; errors=0;
+      end.style.display='none'; quiz.style.display=''; stage.style.display='';
+      next(false);
+    };
+
+    var check = function(){
+      var raw = ans.value.replace(/\s+/g,'');
+      if(!/^\d+$/.test(raw)){ focusInput(); restartAnim('shake'); return; }
+      tries++;
+      var right = cur*cur;
+      if(parseInt(raw,10) === right){
+        solved++;
+        fb.className='fb ok';
+        fb.innerHTML = 'Richtig! <b>' + cur + '² = ' + right + '</b>';
+        next(true);
+      } else {
+        errors++;
+        fb.className='fb bad';
+        fb.innerHTML = 'Leider falsch. Richtig ist <b>' + cur + ' · ' + cur + ' = ' + right + '</b>';
+        restartAnim('shake');
+        // Aufgabe später erneut stellen – möglichst nicht direkt als nächste
+        var min = Math.min(queue.length, 2);
+        var pos = min + Math.floor(Math.random()*(queue.length - min + 1));
+        queue.splice(pos, 0, cur);
+        waiting=true;
+        setText(btn,'Weiter'); addCls(btn,'next');
+      }
+    };
+
+    var submit = function(){ if(waiting){ next(false); } else { check(); } };
+
+    form.addEventListener('submit', function(e){ e.preventDefault(); submit(); }, false);
+    ans.addEventListener('input', function(){ var v=ans.value.replace(/\D/g,''); if(v!==ans.value){ ans.value=v; } }, false);
+    // Tippen auf den Button soll den Fokus (und damit die iOS-Tastatur) nicht vom Eingabefeld nehmen
+    btn.addEventListener('mousedown', function(e){ e.preventDefault(); }, false);
+    btn.addEventListener('touchend', function(e){ e.preventDefault(); submit(); }, false);
+    byId('again').addEventListener('click', start, false);
+
+    start();
+  } catch(err) {
+    showError(err && err.message ? err.message : String(err));
   }
-
-  function next(keepFb){
-    if(!keepFb){ fb.className='fb'; fb.textContent=''; }
-    btn.textContent='Prüfen'; btn.classList.remove('next'); waiting=false;
-    ans.value='';
-    updateStats();
-    if(!queue.length){ finish(); return; }
-    cur = queue.shift();
-    show(cur);
-    try{ ans.focus({preventScroll:true}); }catch(e){ ans.focus(); }
-  }
-
-  function updateStats(){
-    done.textContent = solved;
-    prog.style.width = (solved/25*100)+'%';
-    const rest = 25 - solved;
-    left.textContent = rest ? `Noch ${rest} ${rest===1?'Aufgabe':'Aufgaben'} offen` : '';
-  }
-
-  function check(){
-    const raw = ans.value.trim();
-    if(!/^\d+$/.test(raw)){ ans.focus(); shirt.classList.remove('shake'); void shirt.offsetWidth; shirt.classList.add('shake'); return; }
-    tries++;
-    const right = cur*cur;
-    if(Number(raw) === right){
-      solved++;
-      fb.className='fb ok';
-      fb.innerHTML = `Richtig! <b>${cur}² = ${right}</b>`;
-      next(true);
-    } else {
-      errors++;
-      fb.className='fb bad';
-      fb.innerHTML = `Leider falsch. Richtig ist <b>${cur} · ${cur} = ${right}</b>`;
-      shirt.classList.remove('pop','shake'); void shirt.offsetWidth; shirt.classList.add('shake');
-      // Aufgabe später erneut stellen – möglichst nicht direkt als nächste
-      const min = Math.min(queue.length, 2);
-      const pos = min + Math.floor(Math.random()*(queue.length - min + 1));
-      queue.splice(pos, 0, cur);
-      waiting=true;
-      btn.textContent='Weiter'; btn.classList.add('next');
-    }
-  }
-
-  function finish(){
-    $('quiz').style.display='none'; $('stage').style.display='none';
-    $('sTot').textContent = tries; $('sErr').textContent = errors;
-    $('sQ').textContent = Math.round(25/tries*100)+'%';
-    $('end').style.display='block';
-    ans.blur();
-  }
-
-  form.addEventListener('submit', e => {
-    e.preventDefault();
-    if(waiting){ next(); return; }
-    check();
-  });
-  ans.addEventListener('input', () => { ans.value = ans.value.replace(/\D/g,''); });
-  // Tippen auf den Button soll den Fokus (und damit die iOS-Tastatur) nicht vom Eingabefeld nehmen
-  btn.addEventListener('mousedown', e => e.preventDefault());
-  btn.addEventListener('touchend', e => { e.preventDefault(); form.dispatchEvent(new Event('submit',{cancelable:true})); });
-  $('again').addEventListener('click', start);
-
-  start();
-}
+})();
 </script>
 </body>
 </html>
