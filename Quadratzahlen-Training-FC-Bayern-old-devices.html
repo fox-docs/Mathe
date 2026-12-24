@@ -215,8 +215,8 @@ body{margin:0;-webkit-text-size-adjust:100%;text-size-adjust:100%;background:var
   try {
     // Aktuelle Vergabe der Rückennummern 1–25 beim FC Bayern, Saison 2026/27
     var PLAYERS = {
-      1:'Neuer', 2:'Upamecano', 3:'Kim', 4:'Tah', 6:'Kimmich', 7:'Gnabry', 8:'Bischof',
-      9:'Kane', 10:'Musiala', 11:'Brown', 14:'Díaz', 17:'Olise', 19:'Davies', 21:'Ito', 23:'Boey'
+      1:'Neuer', 2:'Upamecano', 3:'Kim', 4:'Tah', 5:'Beckenbauer', 6:'Kimmich', 7:'Gnabry', 8:'Bischof',
+      9:'Kane', 10:'Musiala', 11:'Brown', 12:'Die Fans', 14:'Díaz', 17:'Olise', 19:'Davies', 21:'Ito', 23:'Boey'
     };
     var byId = function(id){ return document.getElementById(id); };
     var shirt=byId('shirt'), pname=byId('pname'), pnum=byId('pnum'), qn=byId('qn'), ans=byId('ans'),
@@ -246,6 +246,8 @@ body{margin:0;-webkit-text-size-adjust:100%;text-size-adjust:100%;background:var
     var show = function(n){
       var name = PLAYERS[n] || '';
       setText(pname, name.toUpperCase());
+      // lange Namen etwas kleiner, damit sie auf den Rücken passen
+      pname.setAttribute('font-size', name.length > 9 ? '21' : '25');
       setText(pnum, n);
       // Nummer etwas höher, wenn kein Name drübersteht
       pnum.setAttribute('y', name ? '224' : '200');
